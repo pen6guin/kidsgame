@@ -1364,7 +1364,24 @@ requestAnimationFrame(loop);
   const L=20,B=24;
   btn('◀','big',{left:L+'px',bottom:B+'px'},'ArrowLeft','ArrowLeft',true);
   btn('▶','big',{left:(L+112)+'px',bottom:B+'px'},'ArrowRight','ArrowRight',true);
-  btn('FIRE','fire',{right:'20px',bottom:B+'px'},'KeyJ','j',true);
+  // aiming: touch and drag on the game screen to point the gun at your finger and shoot there
+  const cv=document.getElementById('c');
+  let aim=null,aimId=null,fireHeld=0;
+  const mouse=(type,x,y,tgt)=>(tgt||cv).dispatchEvent(new MouseEvent(type,{clientX:x,clientY:y,button:0,bubbles:true,cancelable:true}));
+  const pt=(e)=>{for(const t of e.changedTouches)if(t.identifier===aimId)return t;return null;};
+  cv.addEventListener('touchstart',e=>{e.preventDefault();if(aimId!==null)return;const t=e.changedTouches[0];aimId=t.identifier;aim=[t.clientX,t.clientY];
+    mouse('mousemove',aim[0],aim[1]);mouse('mousedown',aim[0],aim[1]);},{passive:false});
+  cv.addEventListener('touchmove',e=>{e.preventDefault();const t=pt(e);if(!t)return;aim=[t.clientX,t.clientY];mouse('mousemove',aim[0],aim[1]);},{passive:false});
+  const aimEnd=e=>{e.preventDefault();if(!pt(e))return;aimId=null;if(!fireHeld)mouse('mouseup',aim[0],aim[1],window);};
+  cv.addEventListener('touchend',aimEnd,{passive:false});cv.addEventListener('touchcancel',aimEnd,{passive:false});
+  // FIRE: shoots at the last spot you touched; before you touch the screen, it shoots straight ahead
+  {const b=document.createElement('div');b.className='b fire';b.textContent='FIRE';Object.assign(b.style,{right:'20px',bottom:B+'px'});tc.appendChild(b);
+   let usedKey=false;
+   b.addEventListener('touchstart',e=>{e.preventDefault();fireHeld++;b.classList.add('dn');
+     if(aim){usedKey=false;mouse('mousemove',aim[0],aim[1]);mouse('mousedown',aim[0],aim[1]);}else{usedKey=true;fire('keydown','KeyJ','j');}},{passive:false});
+   const fe=e=>{e.preventDefault();fireHeld=Math.max(0,fireHeld-e.changedTouches.length);if(fireHeld)return;b.classList.remove('dn');
+     if(usedKey)fire('keyup','KeyJ','j');else if(aimId===null)mouse('mouseup',aim[0],aim[1],window);};
+   b.addEventListener('touchend',fe,{passive:false});b.addEventListener('touchcancel',fe,{passive:false});}
   btn('JUMP','big',{right:'148px',bottom:B+'px',fontSize:'12px'},'Space',' ',true);
   btn('PLANT<br>(HOLD)','sm',{right:'148px',bottom:(B+112)+'px'},'KeyE','e',true);
   btn('BOMB','sm',{right:'20px',bottom:(B+128)+'px'},'KeyG','g',false);
@@ -1377,13 +1394,13 @@ requestAnimationFrame(loop);
   (function tick(){
     const playing=!document.querySelector('.ov.show');
     if(playing!==was){was=playing;tc.classList.toggle('on',playing);
-      if(!playing)for(const c of ['ArrowLeft','ArrowRight','KeyJ','Space','KeyE'])fire('keyup',c,'');
+      if(!playing){for(const c of ['ArrowLeft','ArrowRight','KeyJ','Space','KeyE'])fire('keyup',c,'');dispatchEvent(new MouseEvent('mouseup',{button:0}));aimId=null;fireHeld=0;}
       for(const d of tc.querySelectorAll('.dn'))d.classList.remove('dn');}
     requestAnimationFrame(tick);
   })();
   // on iPad the title screen talks about keys; add a short note about the buttons
   const k=document.querySelector('.keys');
-  if(k){const p=document.createElement('p');p.style.cssText='font-size:9px;color:#7ff0d8';p.textContent='On iPad: use the on-screen buttons. Tap the game to aim and shoot there.';k.after(p);}
+  if(k){const p=document.createElement('p');p.style.cssText='font-size:9px;color:#7ff0d8';p.textContent='On iPad: use the on-screen buttons. Touch and drag on the game to aim and shoot. FIRE shoots where you last aimed.';k.after(p);}
 })();
 </script>
 </body>
