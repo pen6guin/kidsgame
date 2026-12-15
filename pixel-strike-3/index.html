@@ -1331,5 +1331,63 @@ function loop(t){acc+=Math.min(100,t-last);last=t;while(acc>=DT){step();acc-=DT;
 requestAnimationFrame(loop);
 })();
 </script>
+<!-- iPad touch controls: only switched on when the game is opened on an iPad -->
+<script>
+(()=>{
+  const ua=navigator.userAgent||'';
+  const isIPad=/iPad/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
+  if(!isIPad&&!/[?&]touch=1/.test(location.search))return;
+  const HAS_MINE=true;
+  const css=document.createElement('style');
+  css.textContent=`
+    html,body{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;overscroll-behavior:none}
+    #tc{position:fixed;inset:0;pointer-events:none;z-index:50;font-family:'Press Start 2P',monospace;display:none}
+    #tc.on{display:block}
+    #tc .b{position:absolute;pointer-events:auto;touch-action:none;display:flex;align-items:center;justify-content:center;text-align:center;
+      background:rgba(42,37,80,.55);border:3px solid rgba(255,255,255,.75);border-radius:18px;color:#fff;font-size:12px;line-height:1.4;
+      box-shadow:0 4px 0 rgba(0,0,0,.5);-webkit-user-select:none;user-select:none}
+    #tc .b.dn{background:rgba(255,216,74,.55);transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.5)}
+    #tc .big{width:96px;height:96px;font-size:26px}
+    #tc .fire{width:112px;height:112px;background:rgba(226,73,59,.6);font-size:13px}
+    #tc .sm{width:68px;height:52px;font-size:9px;border-radius:12px}
+  `;
+  document.head.appendChild(css);
+  const tc=document.createElement('div');tc.id='tc';document.body.appendChild(tc);
+  const fire=(type,code,key)=>dispatchEvent(new KeyboardEvent(type,{code,key,bubbles:true}));
+  // hold: key stays down while the finger is on the button; tap: a quick press
+  function btn(label,cls,pos,code,key,hold){
+    const b=document.createElement('div');b.className='b '+cls;b.innerHTML=label;Object.assign(b.style,pos);tc.appendChild(b);
+    let n=0;
+    const down=e=>{e.preventDefault();n+=e.changedTouches.length;b.classList.add('dn');fire('keydown',code,key);if(!hold)setTimeout(()=>fire('keyup',code,key),60);};
+    const up=e=>{e.preventDefault();n=Math.max(0,n-e.changedTouches.length);if(n>0)return;b.classList.remove('dn');if(hold)fire('keyup',code,key);};
+    b.addEventListener('touchstart',down,{passive:false});
+    b.addEventListener('touchend',up,{passive:false});
+    b.addEventListener('touchcancel',up,{passive:false});
+  }
+  const L=20,B=24;
+  btn('◀','big',{left:L+'px',bottom:B+'px'},'ArrowLeft','ArrowLeft',true);
+  btn('▶','big',{left:(L+112)+'px',bottom:B+'px'},'ArrowRight','ArrowRight',true);
+  btn('FIRE','fire',{right:'20px',bottom:B+'px'},'KeyJ','j',true);
+  btn('JUMP','big',{right:'148px',bottom:B+'px',fontSize:'12px'},'Space',' ',true);
+  btn('PLANT<br>(HOLD)','sm',{right:'148px',bottom:(B+112)+'px'},'KeyE','e',true);
+  btn('BOMB','sm',{right:'20px',bottom:(B+128)+'px'},'KeyG','g',false);
+  if(HAS_MINE)btn('MINE','sm',{right:'20px',bottom:(B+192)+'px'},'KeyX','x',false);
+  btn('RELOAD','sm',{left:L+'px',bottom:(B+112)+'px'},'KeyR','r',false);
+  btn('SWAP','sm',{left:(L+80)+'px',bottom:(B+112)+'px'},'KeyQ','q',false);
+  btn('MENU','sm',{right:'20px',top:'12px'},'Escape','Escape',false);
+  // show the buttons only while a round is being played (no menu or shop panel on screen)
+  let was=null;
+  (function tick(){
+    const playing=!document.querySelector('.ov.show');
+    if(playing!==was){was=playing;tc.classList.toggle('on',playing);
+      if(!playing)for(const c of ['ArrowLeft','ArrowRight','KeyJ','Space','KeyE'])fire('keyup',c,'');
+      for(const d of tc.querySelectorAll('.dn'))d.classList.remove('dn');}
+    requestAnimationFrame(tick);
+  })();
+  // on iPad the title screen talks about keys; add a short note about the buttons
+  const k=document.querySelector('.keys');
+  if(k){const p=document.createElement('p');p.style.cssText='font-size:9px;color:#7ff0d8';p.textContent='On iPad: use the on-screen buttons. Tap the game to aim and shoot there.';k.after(p);}
+})();
+</script>
 </body>
 </html>
